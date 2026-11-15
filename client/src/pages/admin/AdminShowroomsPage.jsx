@@ -973,7 +973,7 @@ const AdminShowroomsPage = () => {
                 required
                 value={formData.phone}
                 onChange={(e) => setFormData((prev) => ({ ...prev, phone: e.target.value }))}
-                placeholder="7479524973"
+                placeholder="+91 98765 43210"
                 className="w-full px-3.5 py-2 bg-white border border-border rounded-lg text-sm text-surface-50 placeholder-muted-foreground focus:outline-none focus:border-brand-red focus:ring-1 focus:ring-brand-red"
               />
               {formErrors.phone && <p className="text-xs text-rose-500 mt-1">{formErrors.phone}</p>}

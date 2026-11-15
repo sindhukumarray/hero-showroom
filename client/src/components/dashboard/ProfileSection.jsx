@@ -15,9 +15,9 @@ import Button from '../Button';
  * @param {function} props.onExplore - Navigation callback to motorcycle catalogue
  */
 const ProfileSection = ({ user, onLogout, onExplore }) => {
-  const displayName = user?.name || 'er_sindhu';
-  const userEmail = user?.email || 'er_sindhu@heroshowroom.com';
-  const userPhone = user?.phone && user.phone.trim() ? user.phone.trim() : '7479524973';
+  const displayName = user?.name || 'Automotive Member';
+  const userEmail = user?.email || 'member@heroshowroom.com';
+  const userPhone = user?.phone && user.phone.trim() ? user.phone.trim() : 'Not Provided';
   const userRole = user?.role ? user.role.toUpperCase() : 'CUSTOMER';
   const accountStatus = user?.isActive !== false ? 'Active' : 'Inactive';
   const memberSince = user?.createdAt

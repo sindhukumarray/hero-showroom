@@ -169,7 +169,7 @@ const RegisterPage = () => {
                   type="text"
                   label="Full Name"
                   required
-                  placeholder="er_sindhu"
+                  placeholder="Aditya Sharma"
                   autoComplete="name"
                   value={formData.name}
                   onChange={handleChange}
@@ -183,7 +183,7 @@ const RegisterPage = () => {
                   type="email"
                   label="Email Address"
                   required
-                  placeholder="er_sindhu@heroshowroom.com"
+                  placeholder="aditya.sharma@example.com"
                   autoComplete="email"
                   value={formData.email}
                   onChange={handleChange}
@@ -210,7 +210,7 @@ const RegisterPage = () => {
                   id="phone"
                   type="tel"
                   label="Phone Number (Optional)"
-                  placeholder="7479524973"
+                  placeholder="+91 98765 43210"
                   autoComplete="tel"
                   value={formData.phone}
                   onChange={handleChange}

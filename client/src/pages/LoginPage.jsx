@@ -140,7 +140,7 @@ const LoginPage = () => {
               type="email"
               label="Email Address"
               required
-              placeholder="er_sindhu@heroshowroom.com"
+              placeholder="rider@example.com"
               autoComplete="email"
               value={formData.email}
               onChange={handleChange}
