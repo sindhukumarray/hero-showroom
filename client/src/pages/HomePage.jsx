@@ -424,12 +424,12 @@ const HomePage = () => {
                       </div>
                     </div>
 
-                    {/* Real Bike Image */}
-                    <div className="w-full h-40 rounded-xl bg-surface-900 border border-border/80 flex items-center justify-center p-2 relative overflow-hidden group-hover:border-brand-red/30 transition-all">
+                    {/* Virtual Studio Showcase */}
+                    <div className="w-full h-40 rounded-xl bg-[#0A0C10] border border-border/80 flex items-center justify-center relative overflow-hidden group-hover:border-brand-red/40 transition-all">
                       <img
                         src={imageUrl}
                         alt={bike.name}
-                        className="w-full h-full object-cover rounded-lg group-hover:scale-105 transition-transform duration-300"
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                         onError={handleImageError}
                         loading="lazy"
                       />

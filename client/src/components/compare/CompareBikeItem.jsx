@@ -18,7 +18,7 @@ const CompareBikeItem = ({ bike, onRemove }) => {
   return (
     <div className="relative group flex items-center gap-2.5 bg-surface-800/90 hover:bg-surface-800 border border-border/80 hover:border-brand-red/40 rounded-card p-2 pr-3 transition-all duration-200 min-w-[150px] sm:min-w-[180px] max-w-[220px]">
       {/* Thumbnail or Fallback Icon */}
-      <div className="w-10 h-10 rounded-lg bg-surface-900 border border-border/60 flex items-center justify-center shrink-0 overflow-hidden">
+      <div className="w-10 h-10 rounded-lg bg-[#0A0C10] border border-border/60 flex items-center justify-center shrink-0 overflow-hidden">
         {heroImage && !imgError ? (
           <img
             src={heroImage}

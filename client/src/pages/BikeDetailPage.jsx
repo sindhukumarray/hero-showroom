@@ -212,23 +212,23 @@ const BikeDetailPage = () => {
 
           const VIEW_LABELS = [
             'Studio Profile Showcase',
-            'CAD Chassis & Powertrain Blueprint',
-            'Digital Cockpit & Telemetry Console'
+            'Dynamic 3/4 Perspective',
+            'Technical Dimensions & Specification Architecture'
           ];
 
           return (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 pt-6">
               {/* Left/Center: Large Motorcycle Showcase & Thumbnail Strip */}
               <div className="lg:col-span-8 space-y-4">
-                <div className="w-full h-72 sm:h-96 md:h-[420px] rounded-2xl bg-surface-900 border border-border/90 flex items-center justify-center p-4 relative overflow-hidden group">
+                <div className="w-full h-72 sm:h-96 md:h-[420px] rounded-2xl bg-[#0A0C10] border border-border/90 flex items-center justify-center relative overflow-hidden group shadow-md">
                   <div className="absolute inset-0 bg-radial-gradient from-transparent to-black/10 pointer-events-none" />
                   <img
                     src={activeSrc}
                     alt={`${bike.name} showcase`}
-                    className="w-full h-full object-cover rounded-xl transition-all duration-500 group-hover:scale-102"
+                    className="w-full h-full object-cover transition-all duration-500 group-hover:scale-102"
                     onError={(e) => handleImageError(e, bike)}
                   />
-                  <div className="absolute bottom-3 left-3 bg-black/70 backdrop-blur-md px-3 py-1.5 rounded-lg text-[11px] font-semibold text-white flex items-center gap-2 border border-white/10 shadow-lg">
+                  <div className="absolute bottom-3 left-3 bg-black/75 backdrop-blur-md px-3 py-1.5 rounded-lg text-[11px] font-semibold text-white flex items-center gap-2 border border-white/10 shadow-lg">
                     <span className="w-2 h-2 rounded-full bg-brand-red animate-pulse" />
                     <span>View {activeImageIndex + 1} of {gallery.length}: {VIEW_LABELS[activeImageIndex] || 'Vehicle Showcase'}</span>
                   </div>

@@ -308,11 +308,11 @@ const ComparePage = () => {
                   </button>
                 </div>
 
-                <div className="w-full h-44 rounded-xl bg-surface-900 border border-border/80 flex items-center justify-center p-2 overflow-hidden relative group">
+                <div className="w-full h-44 rounded-xl bg-[#0A0C10] border border-border/80 flex items-center justify-center overflow-hidden relative group">
                   <img
                     src={getBikeImageUrl(compareBikes[0])}
                     alt={compareBikes[0].name}
-                    className="w-full h-full object-cover rounded-lg group-hover:scale-105 transition-transform duration-300"
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     onError={handleImageError}
                     loading="lazy"
                   />
@@ -434,12 +434,12 @@ const ComparePage = () => {
                         {bike.name}
                       </h3>
 
-                      {/* Vehicle Image Representation */}
-                      <div className="w-full h-36 rounded-xl bg-surface-900 border border-border/80 flex items-center justify-center p-2 overflow-hidden relative group">
+                      {/* Vehicle Virtual Studio Showcase */}
+                      <div className="w-full h-36 rounded-xl bg-[#0A0C10] border border-border/80 flex items-center justify-center overflow-hidden relative group">
                         <img
                           src={getBikeImageUrl(bike)}
                           alt={bike.name}
-                          className="w-full h-full object-cover rounded-lg group-hover:scale-105 transition-transform duration-300"
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                           onError={handleImageError}
                           loading="lazy"
                         />

@@ -431,12 +431,12 @@ const BikesPage = () => {
                     </div>
                   </div>
 
-                  {/* Bike Image / Representation Box */}
-                  <div className="w-full h-44 rounded-xl bg-surface-900 border border-border/80 flex flex-col items-center justify-center p-2 text-center relative overflow-hidden group-hover:border-brand-red/30 transition-all">
+                  {/* Bike Image / Virtual Studio Showcase */}
+                  <div className="w-full h-44 rounded-xl bg-[#0A0C10] border border-border/80 flex items-center justify-center relative overflow-hidden group-hover:border-brand-red/40 transition-all">
                     <img
                       src={imageUrl}
                       alt={bike.name}
-                      className="w-full h-full object-cover rounded-lg group-hover:scale-105 transition-transform duration-300"
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                       onError={handleImageError}
                       loading="lazy"
                     />

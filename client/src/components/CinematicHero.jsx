@@ -51,7 +51,7 @@ const HERO_SLIDES = [
 
 const QUICK_ACTIONS = [
   { label: 'Latest Models', icon: Sparkles, to: '/bikes', highlight: false },
-  { label: 'Easy Finance', icon: Calculator, to: '/bikes#emi-calc', highlight: false },
+  { label: 'Easy Finance', icon: Calculator, to: '/bikes/hero-karizma-xmr-210#emi-calculator', highlight: false },
   { label: 'Nearby Showrooms', icon: MapPin, to: '/showrooms', highlight: false },
   { label: 'Book Test Ride', icon: Calendar, to: '/showrooms', highlight: true },
   { label: 'Exclusive Offers', icon: Tag, to: '/offers', highlight: false },
@@ -84,7 +84,8 @@ const CinematicHero = ({ videoSrc = '/videos/hero-motorcycle.mp4', onExploreClic
   const accessibleFadeIn = getAccessibleVariant(fadeIn, shouldReduceMotion);
 
   const activeVideoSrc = videoSrc;
-  const posterSrc = 'https://images.unsplash.com/photo-1558981403-c5f9899a28bc?auto=format&fit=crop&w=1920&q=85';
+  const posterSrc =
+    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1920 1080' width='1920' height='1080'%3E%3Cdefs%3E%3ClinearGradient id='bg' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%2311141A'/%3E%3Cstop offset='100%25' stop-color='%2307080B'/%3E%3C/linearGradient%3E%3CradialGradient id='g' cx='50%25' cy='50%25' r='50%25'%3E%3Cstop offset='0%25' stop-color='%23ED1C24' stop-opacity='0.15'/%3E%3Cstop offset='100%25' stop-color='%23000000' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='1920' height='1080' fill='url(%23bg)'/%3E%3Cellipse cx='960' cy='540' rx='800' ry='450' fill='url(%23g)'/%3E%3Ctext x='960' y='520' text-anchor='middle' font-family='system-ui, sans-serif' font-size='32' font-weight='800' fill='%23F8FAFC' letter-spacing='4'%3EHERO SHOWROOM%3C/text%3E%3Ctext x='960' y='565' text-anchor='middle' font-family='system-ui, sans-serif' font-size='16' font-weight='600' fill='%2394A3B8' letter-spacing='6'%3ECINEMATIC AUTOMOTIVE EXPERIENCE%3C/text%3E%3C/svg%3E";
 
   useEffect(() => {
     if (shouldReduceMotion && videoRef.current) {
