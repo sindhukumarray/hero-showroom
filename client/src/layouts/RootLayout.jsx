@@ -3,7 +3,6 @@ import { Outlet } from 'react-router-dom';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
 import CompareBar from '../components/compare/CompareBar';
-import ApiStatusBadge from '../components/ApiStatusBadge';
 import { useCompare } from '../context/CompareContext';
 
 /**
@@ -29,9 +28,6 @@ const RootLayout = () => {
 
       {/* Persistent Compare Bar */}
       <CompareBar />
-
-      {/* Dynamic Environment & Connectivity Signal */}
-      <ApiStatusBadge />
     </div>
   );
 };
