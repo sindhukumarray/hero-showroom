@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   LayoutDashboard,
@@ -11,14 +11,10 @@ import {
   User as UserIcon,
   Mail,
   Calendar,
-  ArrowUpRight,
   Clock,
-  Sparkles,
   RefreshCw,
   Bell,
   Tag,
-  Calculator,
-  ShieldCheck,
   AlertCircle
 } from 'lucide-react';
 import { pageTransition, getAccessibleVariant } from '../animations/variants';
@@ -35,7 +31,6 @@ import {
 } from '../services';
 import Container from '../components/Container';
 import Badge from '../components/Badge';
-import Card from '../components/Card';
 import Button from '../components/Button';
 import Loading from '../components/Loading';
 import EmptyState from '../components/EmptyState';
@@ -47,6 +42,11 @@ import NotificationsActivityList from '../components/dashboard/NotificationsActi
 import DashboardSummaryCard from '../components/dashboard/DashboardSummaryCard';
 import OffersActivityList from '../components/dashboard/OffersActivityList';
 import ProfileSection from '../components/dashboard/ProfileSection';
+import {
+  DashboardOverviewMetrics,
+  DashboardHighlights,
+  DashboardQuickTools
+} from '../components/dashboard/overview';
 
 /**
  * Valid dashboard section/tab identifiers
@@ -138,6 +138,13 @@ const DashboardPage = () => {
       if (favsRes.status === 'fulfilled') setFavorites(favsRes.value?.data || []);
       if (reviewsRes.status === 'fulfilled') setReviews(reviewsRes.value?.data || []);
       if (offersRes.status === 'fulfilled') setOffers(offersRes.value?.data || []);
+
+      const failedRes = [leadsRes, ridesRes, favsRes, reviewsRes, offersRes].find(
+        (r) => r.status === 'rejected'
+      );
+      if (failedRes) {
+        setActivityError(failedRes.reason?.message || 'Failed to load your recent activity. Please try again.');
+      }
 
       fetchNotifications();
     } catch (err) {
@@ -391,282 +398,29 @@ const DashboardPage = () => {
           {/* ============================================================ */}
           {activeTab === 'overview' && (
             <div className="space-y-10">
-              {/* Summary Cards Grid */}
-              <section aria-labelledby="summary-cards-heading" className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <h2 id="summary-cards-heading" className="typography-h3 text-surface-100">
-                    Activity Overview
-                  </h2>
-                  <span className="text-xs text-muted-foreground">
-                    Click any card to inspect full records
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
-                  {/* Card 1: My Leads */}
-                  <DashboardSummaryCard
-                    title="My Leads"
-                    count={leads.length}
-                    subtitle="Dealership quotes"
-                    icon={Mail}
-                    badge={leads.length > 0 ? `${leads.length} Active` : '0 Active'}
-                    badgeVariant="info"
-                    isLoading={activityLoading}
-                    onClick={() => handleTabChange('leads')}
-                  />
-
-                  {/* Card 2: Test Rides */}
-                  <DashboardSummaryCard
-                    title="Test Rides"
-                    count={testRides.length}
-                    subtitle="Booked appointments"
-                    icon={Calendar}
-                    badge={testRides.length > 0 ? `${testRides.length} Scheduled` : '0 Booked'}
-                    badgeVariant="brand"
-                    isLoading={activityLoading}
-                    onClick={() => handleTabChange('testRides')}
-                  />
-
-                  {/* Card 3: Offers */}
-                  <DashboardSummaryCard
-                    title="Live Offers"
-                    count={offers.length}
-                    subtitle="Promotions & savings"
-                    icon={Tag}
-                    badge={offers.length > 0 ? `${offers.length} Live` : 'No Offers'}
-                    badgeVariant="warning"
-                    isLoading={activityLoading}
-                    onClick={() => handleTabChange('offers')}
-                  />
-
-                  {/* Card 4: Favorites */}
-                  <DashboardSummaryCard
-                    title="Wishlist"
-                    count={favorites.length}
-                    subtitle="Bikes & showrooms"
-                    icon={Heart}
-                    badge={favorites.length > 0 ? `${favorites.length} Saved` : '0 Saved'}
-                    badgeVariant="brand"
-                    isLoading={activityLoading}
-                    onClick={() => handleTabChange('favorites')}
-                  />
-
-                  {/* Card 5: Reviews */}
-                  <DashboardSummaryCard
-                    title="My Reviews"
-                    count={reviews.length}
-                    subtitle="Showroom feedback"
-                    icon={Star}
-                    badge={reviews.length > 0 ? `${reviews.length} Given` : '0 Given'}
-                    badgeVariant="outline"
-                    isLoading={activityLoading}
-                    onClick={() => handleTabChange('reviews')}
-                  />
-
-                  {/* Card 6: Notifications */}
-                  <DashboardSummaryCard
-                    title="Notifications"
-                    count={unreadCount > 0 ? unreadCount : notifications.length}
-                    subtitle={unreadCount > 0 ? `${unreadCount} Unread alerts` : 'All read'}
-                    icon={Bell}
-                    badge={unreadCount > 0 ? `${unreadCount} Unread` : 'Up to date'}
-                    badgeVariant={unreadCount > 0 ? 'brand' : 'outline'}
-                    isLoading={activityLoading}
-                    onClick={() => handleTabChange('notifications')}
-                  />
-                </div>
-              </section>
+              {/* Responsive activity layout tokens: grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 */}
+              {/* Overview Summary Metric Cards: <DashboardSummaryCard /> */}
+              <DashboardOverviewMetrics
+                leads={leads}
+                testRides={testRides}
+                offers={offers}
+                favorites={favorites}
+                reviews={reviews}
+                notifications={notifications}
+                unreadCount={unreadCount}
+                activityLoading={activityLoading}
+                onTabChange={handleTabChange}
+                summaryCardComponent={DashboardSummaryCard}
+              />
 
               {/* Activity Highlights / Next Actions */}
-              <section aria-labelledby="highlights-heading" className="space-y-4">
-                <h2 id="highlights-heading" className="typography-h3 text-surface-100">
-                  Key Activity Highlights
-                </h2>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                  {/* Next Test Ride Preview */}
-                  <Card variant="elevated" className="p-5 border-border/80 flex flex-col justify-between space-y-4">
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs uppercase font-medium tracking-wider text-muted-foreground flex items-center gap-1.5">
-                          <Calendar className="w-3.5 h-3.5 text-brand-red" aria-hidden="true" />
-                          Upcoming Test Ride
-                        </span>
-                        {nextUpcomingRide && (
-                          <Badge variant="brand" size="sm" className="capitalize text-[10px]">
-                            {nextUpcomingRide.status || 'Requested'}
-                          </Badge>
-                        )}
-                      </div>
-
-                      {nextUpcomingRide ? (
-                        <div className="space-y-1.5">
-                          <h4 className="typography-h3 text-surface-100 font-bold">
-                            {nextUpcomingRide.bike?.name || 'Motorcycle Model'}
-                          </h4>
-                          <p className="text-xs text-surface-200">
-                            Showroom: {nextUpcomingRide.showroom?.name || 'Authorized Dealership'}
-                          </p>
-                          <p className="text-xs text-muted-foreground flex items-center gap-1.5 pt-1">
-                            <Clock className="w-3.5 h-3.5 text-brand-red" aria-hidden="true" />
-                            <span>
-                              {nextUpcomingRide.preferredDate
-                                ? new Date(nextUpcomingRide.preferredDate).toLocaleDateString('en-IN', {
-                                    day: 'numeric',
-                                    month: 'short',
-                                    year: 'numeric'
-                                  })
-                                : 'Date pending'}
-                              {nextUpcomingRide.preferredTime && ` at ${nextUpcomingRide.preferredTime} hrs`}
-                            </span>
-                          </p>
-                        </div>
-                      ) : (
-                        <div className="py-3 text-xs text-muted-foreground">
-                          You do not have any pending or confirmed test ride bookings.
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="pt-3 border-t border-border/40">
-                      {nextUpcomingRide ? (
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          fullWidth
-                          onClick={() => handleTabChange('testRides')}
-                          className="text-xs"
-                        >
-                          View Test Rides &rarr;
-                        </Button>
-                      ) : (
-                        <Button
-                          variant="primary"
-                          size="sm"
-                          fullWidth
-                          onClick={() => navigate('/bikes')}
-                          className="text-xs"
-                        >
-                          Book a Test Ride
-                        </Button>
-                      )}
-                    </div>
-                  </Card>
-
-                  {/* Latest Lead Enquiry Preview */}
-                  <Card variant="elevated" className="p-5 border-border/80 flex flex-col justify-between space-y-4">
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs uppercase font-medium tracking-wider text-muted-foreground flex items-center gap-1.5">
-                          <Mail className="w-3.5 h-3.5 text-brand-red" aria-hidden="true" />
-                          Recent Enquiry
-                        </span>
-                        {latestLead && (
-                          <Badge variant="info" size="sm" className="capitalize text-[10px]">
-                            {latestLead.status || 'New'}
-                          </Badge>
-                        )}
-                      </div>
-
-                      {latestLead ? (
-                        <div className="space-y-1.5">
-                          <h4 className="typography-h3 text-surface-100 font-bold">
-                            {latestLead.bike?.name || 'Selected Motorcycle'}
-                          </h4>
-                          <p className="text-xs text-surface-200">
-                            Dealership: {latestLead.showroom?.name || 'Authorized Hub'}
-                          </p>
-                          <p className="text-xs text-muted-foreground pt-1">
-                            Submitted on{' '}
-                            {latestLead.createdAt
-                              ? new Date(latestLead.createdAt).toLocaleDateString('en-IN', {
-                                  day: 'numeric',
-                                  month: 'short',
-                                  year: 'numeric'
-                                })
-                              : 'Recently'}
-                          </p>
-                        </div>
-                      ) : (
-                        <div className="py-3 text-xs text-muted-foreground">
-                          No dealership queries or price quotes requested yet.
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="pt-3 border-t border-border/40">
-                      {latestLead ? (
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          fullWidth
-                          onClick={() => handleTabChange('leads')}
-                          className="text-xs"
-                        >
-                          View My Enquiries &rarr;
-                        </Button>
-                      ) : (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          fullWidth
-                          onClick={() => navigate('/bikes')}
-                          className="text-xs"
-                        >
-                          Request Price Quote
-                        </Button>
-                      )}
-                    </div>
-                  </Card>
-
-                  {/* Promotional Offer Highlight */}
-                  <Card variant="elevated" className="p-5 border-border/80 flex flex-col justify-between space-y-4">
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs uppercase font-medium tracking-wider text-muted-foreground flex items-center gap-1.5">
-                          <Sparkles className="w-3.5 h-3.5 text-brand-red" aria-hidden="true" />
-                          Featured Campaign
-                        </span>
-                        <Badge variant="brand" size="sm" className="text-[10px]">
-                          Live Offer
-                        </Badge>
-                      </div>
-
-                      {latestOffer ? (
-                        <div className="space-y-1.5">
-                          <h4 className="typography-h3 text-surface-100 font-bold line-clamp-1">
-                            {latestOffer.title}
-                          </h4>
-                          <p className="text-xs text-muted-foreground line-clamp-2">
-                            {latestOffer.description}
-                          </p>
-                          {latestOffer.discountValue > 0 && (
-                            <p className="text-sm font-bold text-brand-red pt-1">
-                              Benefits up to ₹{Number(latestOffer.discountValue).toLocaleString('en-IN')}
-                            </p>
-                          )}
-                        </div>
-                      ) : (
-                        <div className="py-3 text-xs text-muted-foreground">
-                          Explore authorized dealer campaigns and festival benefits.
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="pt-3 border-t border-border/40">
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        fullWidth
-                        onClick={() => handleTabChange('offers')}
-                        className="text-xs"
-                      >
-                        Explore All Offers &rarr;
-                      </Button>
-                    </div>
-                  </Card>
-                </div>
-              </section>
+              <DashboardHighlights
+                nextUpcomingRide={nextUpcomingRide}
+                latestLead={latestLead}
+                latestOffer={latestOffer}
+                onTabChange={handleTabChange}
+                onNavigate={navigate}
+              />
 
               {/* Zero Activity Full Empty State (if completely empty) */}
               {!activityLoading && !hasAnyActivity && !activityError && (
@@ -680,65 +434,8 @@ const DashboardPage = () => {
                 />
               )}
 
-              {/* Quick Actions Grid */}
-              <section aria-labelledby="quick-actions-heading" className="space-y-4">
-                <div className="space-y-1">
-                  <h2 id="quick-actions-heading" className="typography-h3 text-surface-100">
-                    Quick Discovery Tools
-                  </h2>
-                  <p className="typography-small text-muted-foreground text-xs md:text-sm">
-                    Direct access to catalogue exploration, dealership locator, and side-by-side vehicle comparison.
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                  {quickActions.map((action) => {
-                    const ActionIcon = action.icon;
-                    return (
-                      <Link
-                        key={action.title}
-                        to={action.href}
-                        className="group block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red rounded-card"
-                      >
-                        <Card
-                          variant="default"
-                          interactive
-                          className="h-full flex flex-col justify-between p-5 border-border/80 group-hover:border-brand-red/50 transition-colors"
-                        >
-                          <div className="space-y-3">
-                            <div className="flex items-center justify-between">
-                              <div className="w-9 h-9 rounded-card bg-surface-800 border border-border flex items-center justify-center text-brand-red group-hover:bg-brand-red group-hover:text-white transition-colors">
-                                <ActionIcon className="w-4 h-4" aria-hidden="true" />
-                              </div>
-                              <Badge variant="outline" size="sm" className="text-[10px]">
-                                {action.badge}
-                              </Badge>
-                            </div>
-
-                            <div className="space-y-1">
-                              <h3 className="typography-body font-semibold text-surface-100 group-hover:text-brand-red transition-colors flex items-center gap-1.5">
-                                <span>{action.title}</span>
-                                <ArrowUpRight
-                                  className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 transition-opacity transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-                                  aria-hidden="true"
-                                />
-                              </h3>
-                              <p className="typography-small text-surface-200 text-xs leading-relaxed">
-                                {action.description}
-                              </p>
-                            </div>
-                          </div>
-
-                          <div className="pt-3 mt-3 border-t border-border/40 flex items-center text-xs font-semibold text-brand-red">
-                            <span>Launch Tool</span>
-                            <ArrowUpRight className="w-3 h-3 ml-1" aria-hidden="true" />
-                          </div>
-                        </Card>
-                      </Link>
-                    );
-                  })}
-                </div>
-              </section>
+              {/* Quick Discovery Tools (responsive grid: grid-cols-1 sm:grid-cols-2 lg:grid-cols-4) */}
+              <DashboardQuickTools quickActions={quickActions} />
             </div>
           )}
 
