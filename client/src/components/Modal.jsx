@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useId } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X } from 'lucide-react';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
@@ -17,6 +17,7 @@ const Modal = ({
   className = ''
 }) => {
   const shouldReduceMotion = usePrefersReducedMotion();
+  const titleId = useId();
 
   // Handle escape key listener and body scroll lock
   useEffect(() => {
@@ -45,7 +46,7 @@ const Modal = ({
           className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
           role="dialog"
           aria-modal="true"
-          aria-labelledby="modal-title"
+          aria-labelledby={title ? titleId : undefined}
         >
           {/* Backdrop */}
           <motion.div
@@ -74,7 +75,7 @@ const Modal = ({
             <div className="flex items-start justify-between p-5 md:p-6 border-b border-border bg-background-deep/40">
               <div className="space-y-1 pr-6">
                 {title && (
-                  <h3 id="modal-title" className="typography-h3 text-surface-50 text-lg md:text-xl font-bold">
+                  <h3 id={titleId} className="typography-h3 text-surface-50 text-lg md:text-xl font-bold">
                     {title}
                   </h3>
                 )}
