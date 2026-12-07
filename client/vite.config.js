@@ -14,5 +14,11 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     host: true
+  },
+  test: {
+    globals: true,
+    environment: 'jsdom',
+    setupFiles: ['./src/test/setup.js'],
+    include: ['src/**/*.{test,spec}.{js,jsx}']
   }
 });

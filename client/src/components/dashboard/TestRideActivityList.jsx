@@ -118,7 +118,7 @@ const TestRideActivityList = ({
               {ride.notes && (
                 <p className="text-xs text-muted-foreground italic flex items-start gap-1.5 pt-1">
                   <FileText className="w-3 h-3 text-brand-red shrink-0 mt-0.5" aria-hidden="true" />
-                  <span className="line-clamp-1">"{ride.notes}"</span>
+                  <span className="line-clamp-1">&quot;{ride.notes}&quot;</span>
                 </p>
               )}
             </div>

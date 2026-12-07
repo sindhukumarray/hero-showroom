@@ -9,7 +9,7 @@ const crypto = require('crypto');
 const isValidRequestId = (id) => {
   if (!id || typeof id !== 'string') return false;
   const trimmed = id.trim();
-  return trimmed.length >= 8 && trimmed.length <= 128 && /^[a-zA-Z0-9_\-]+$/.test(trimmed);
+  return trimmed.length >= 8 && trimmed.length <= 128 && /^[a-zA-Z0-9_-]+$/.test(trimmed);
 };
 
 /**

@@ -154,7 +154,7 @@ const ReviewActivityList = ({
 
               {/* Title */}
               {review.title && review.title.trim() && (
-                <p className="text-sm font-medium text-surface-100">"{review.title}"</p>
+                <p className="text-sm font-medium text-surface-100">&quot;{review.title}&quot;</p>
               )}
 
               {/* Comment Preview */}

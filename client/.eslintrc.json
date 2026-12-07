@@ -1,0 +1,45 @@
+{
+  "env": {
+    "browser": true,
+    "es2022": true
+  },
+  "extends": [
+    "eslint:recommended",
+    "plugin:react/recommended",
+    "plugin:react/jsx-runtime",
+    "plugin:react-hooks/recommended"
+  ],
+  "parserOptions": {
+    "ecmaFeatures": {
+      "jsx": true
+    },
+    "ecmaVersion": "latest",
+    "sourceType": "module"
+  },
+  "settings": {
+    "react": {
+      "version": "18.3"
+    }
+  },
+  "rules": {
+    "react/prop-types": "off",
+    "no-unused-vars": [
+      "warn",
+      {
+        "argsIgnorePattern": "^_",
+        "varsIgnorePattern": "^(React|_)"
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": ["src/**/*.test.{js,jsx}", "src/**/*.spec.{js,jsx}", "src/test/**/*"],
+      "env": {
+        "jest": true
+      },
+      "globals": {
+        "vi": "readonly"
+      }
+    }
+  ]
+}

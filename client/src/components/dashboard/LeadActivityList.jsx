@@ -135,7 +135,7 @@ const LeadActivityList = ({
               {lead.message && (
                 <p className="text-xs text-muted-foreground italic flex items-start gap-1.5 pt-1">
                   <MessageSquare className="w-3 h-3 text-brand-red shrink-0 mt-0.5" aria-hidden="true" />
-                  <span className="line-clamp-1">"{lead.message}"</span>
+                  <span className="line-clamp-1">&quot;{lead.message}&quot;</span>
                 </p>
               )}
             </div>

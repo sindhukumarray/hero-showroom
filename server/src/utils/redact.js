@@ -52,7 +52,7 @@ const redactString = (str) => {
     // Redact generic connection URI credentials (user:pass@host)
     .replace(/:([^\s:@/]+)@/g, ':<hidden>@')
     // Redact Bearer authorization tokens
-    .replace(/Bearer\s+[a-zA-Z0-9_\-\.]+/gi, 'Bearer [REDACTED]')
+    .replace(/Bearer\s+[a-zA-Z0-9_.-]+/gi, 'Bearer [REDACTED]')
     // Redact JWT tokens (header.payload.signature)
     .replace(/eyJ[a-zA-Z0-9_-]{10,}\.[a-zA-Z0-9_-]{10,}\.[a-zA-Z0-9_-]{10,}/g, '[REDACTED_JWT]');
 };

@@ -7,7 +7,11 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node test-step3.js"
+    "lint": "eslint src --ext .js,.jsx",
+    "test": "npm run test:unit && npm run test:static",
+    "test:unit": "vitest run",
+    "test:watch": "vitest",
+    "test:static": "node test-step3.js && node test-step4.js && node test-step3f-auth-frontend.mjs && node test-step3g-dashboard.mjs && node test-step3i-leads-test-rides.mjs && node test-step3j-offers.mjs && node test-step3k-favorites.mjs && node test-step3l-reviews.mjs && node test-step3m-notifications.mjs && node test-step3n-compare.mjs && node test-step3o-emi.mjs && node test-step3p-dashboard.mjs"
   },
   "dependencies": {
     "axios": "^1.7.2",
@@ -18,12 +22,20 @@
     "react-router-dom": "^6.23.1"
   },
   "devDependencies": {
+    "@testing-library/jest-dom": "^6.4.6",
+    "@testing-library/react": "^14.3.1",
+    "@testing-library/user-event": "^14.5.2",
     "@types/react": "^18.3.3",
     "@types/react-dom": "^18.3.0",
     "@vitejs/plugin-react": "^4.3.0",
     "autoprefixer": "^10.4.19",
+    "eslint": "^8.57.1",
+    "eslint-plugin-react": "^7.37.4",
+    "eslint-plugin-react-hooks": "^4.6.2",
+    "jsdom": "^24.1.0",
     "postcss": "^8.4.38",
     "tailwindcss": "^3.4.4",
-    "vite": "^5.2.11"
+    "vite": "^5.2.11",
+    "vitest": "^1.6.1"
   }
 }
