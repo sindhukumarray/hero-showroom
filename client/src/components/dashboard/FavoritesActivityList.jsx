@@ -128,9 +128,14 @@ const FavoritesActivityList = ({
               {/* Inline remove toggle — triggers parent refresh via onRemoved callback */}
               <FavoriteButton
                 entityType={fav.entityType}
-                entityId={isBike ? entity?._id : entity?._id}
+                entityId={entity?._id}
                 size="sm"
                 showLabel
+                onRemoved={() => {
+                  if (typeof onRemoved === 'function') {
+                    onRemoved(fav);
+                  }
+                }}
                 className="shrink-0"
               />
             </div>

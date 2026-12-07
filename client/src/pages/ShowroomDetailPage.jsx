@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
@@ -44,11 +44,37 @@ const ShowroomDetailPage = () => {
       : 'Authorized showroom details and amenities.'
   });
 
-  const fetchShowroom = async () => {
+  const isMountedRef = useRef(true);
+  const requestIdRef = useRef(0);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      requestIdRef.current += 1;
+    };
+  }, []);
+
+  const fetchShowroom = useCallback(async () => {
+    if (!slug) {
+      if (isMountedRef.current) {
+        setShowroom(null);
+        setShowroomOffers([]);
+        setError('Showroom details could not be found.');
+        setLoading(false);
+      }
+      return;
+    }
+
+    const requestId = ++requestIdRef.current;
     try {
+      setShowroom(null);
+      setShowroomOffers([]);
       setLoading(true);
       setError(null);
       const res = await showroomService.getShowroomBySlug(slug);
+      if (!isMountedRef.current || requestId !== requestIdRef.current) return;
+
       if (res.success && res.data) {
         setShowroom(res.data);
         // Fetch active offers for this showroom
@@ -58,27 +84,40 @@ const ShowroomDetailPage = () => {
             active: 'true',
             limit: 3
           });
+          if (!isMountedRef.current || requestId !== requestIdRef.current) return;
           if (offersRes?.success && Array.isArray(offersRes?.data)) {
             setShowroomOffers(offersRes.data);
+          } else {
+            setShowroomOffers([]);
           }
         } catch {
-          setShowroomOffers([]);
+          if (isMountedRef.current && requestId === requestIdRef.current) {
+            setShowroomOffers([]);
+          }
         }
       } else {
+        setShowroom(null);
+        setShowroomOffers([]);
         setError('Showroom details could not be found.');
       }
     } catch (err) {
+      if (!isMountedRef.current || requestId !== requestIdRef.current) return;
+      setShowroom(null);
+      setShowroomOffers([]);
       setError(err.message || 'Failed to load showroom details.');
     } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    if (slug) {
-      fetchShowroom();
+      if (isMountedRef.current && requestId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
   }, [slug]);
+
+  useEffect(() => {
+    fetchShowroom();
+    return () => {
+      requestIdRef.current += 1;
+    };
+  }, [fetchShowroom]);
 
   if (loading) {
     return (

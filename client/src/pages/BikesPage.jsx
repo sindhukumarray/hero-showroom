@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useTransition } from 'react';
+import React, { useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
@@ -97,21 +97,41 @@ const BikesPage = () => {
     setMaxPriceInput(maxPriceParam);
   }, [searchParam, minPriceParam, maxPriceParam]);
 
+  const isMountedRef = useRef(true);
+  const requestIdRef = useRef(0);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      requestIdRef.current += 1;
+    };
+  }, []);
+
   // Load brands once for filter dropdown
   useEffect(() => {
+    let isCurrent = true;
     const loadBrands = async () => {
       try {
         const res = await brandService.getBrands({ limit: 100 });
-        setBrands(res.data || []);
+        if (isCurrent && isMountedRef.current) {
+          setBrands(res.data || []);
+        }
       } catch (err) {
-        console.error('Failed to load brands for filters:', err);
+        if (isCurrent && isMountedRef.current) {
+          console.error('Failed to load brands for filters:', err);
+        }
       }
     };
     loadBrands();
+    return () => {
+      isCurrent = false;
+    };
   }, []);
 
   // Fetch bikes whenever query parameters change
-  const fetchBikes = async () => {
+  const fetchBikes = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
     try {
       setLoading(true);
       setError(null);
@@ -129,6 +149,7 @@ const BikesPage = () => {
       if (maxPriceParam) params.maxPrice = maxPriceParam;
 
       const res = await bikeService.getBikes(params);
+      if (!isMountedRef.current || requestId !== requestIdRef.current) return;
       if (res.success) {
         const liveBikes = (res.data || []).filter(isLiveBike);
         setBikes(liveBikes);
@@ -137,15 +158,21 @@ const BikesPage = () => {
         setError(res.message || 'Failed to retrieve bikes.');
       }
     } catch (err) {
+      if (!isMountedRef.current || requestId !== requestIdRef.current) return;
       setError(err.message || 'Failed to connect to the bike catalogue service.');
     } finally {
-      setLoading(false);
+      if (isMountedRef.current && requestId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
-  };
+  }, [brandParam, categoryParam, fuelTypeParam, searchParam, minPriceParam, maxPriceParam, sortParam, pageParam]);
 
   useEffect(() => {
     fetchBikes();
-  }, [brandParam, categoryParam, fuelTypeParam, searchParam, minPriceParam, maxPriceParam, sortParam, pageParam]);
+    return () => {
+      requestIdRef.current += 1;
+    };
+  }, [fetchBikes]);
 
   const updateFilters = (updates) => {
     startTransition(() => {

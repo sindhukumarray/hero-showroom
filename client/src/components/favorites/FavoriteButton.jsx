@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Heart } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { favoriteService } from '../../services';
 
@@ -8,8 +8,9 @@ import { favoriteService } from '../../services';
  * FavoriteButton Component
  * A toggle button to add/remove a bike or showroom from the customer's favorites.
  *
- * - Unauthenticated users are redirected to /login on click.
+ * - Unauthenticated users are redirected to /login on click preserving full router location.
  * - Authenticated users get an optimistic toggle with error rollback.
+ * - Notifies parent callbacks (`onToggle`, `onRemoved`) only after backend confirmation.
  * - Supports size variants: 'sm', 'md', 'lg'.
  * - Supports showLabel prop to render text alongside the icon.
  *
@@ -18,6 +19,8 @@ import { favoriteService } from '../../services';
  * @param {string}            props.entityId   - MongoDB ObjectId of the entity
  * @param {'sm'|'md'|'lg'}   [props.size='md'] - Button size
  * @param {boolean}           [props.showLabel=false] - Show "Save" / "Saved" label
+ * @param {function}          [props.onToggle]        - Optional callback(nextFavorited, meta) after confirmed API toggle
+ * @param {function}          [props.onRemoved]       - Optional callback(meta) when confirmed unfavorited
  * @param {string}            [props.className='']    - Additional CSS classes
  */
 const FavoriteButton = ({
@@ -25,14 +28,25 @@ const FavoriteButton = ({
   entityId,
   size = 'md',
   showLabel = false,
+  onToggle,
+  onRemoved,
   className = ''
 }) => {
   const { user, isLoading: authLoading } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [isFavorited, setIsFavorited] = useState(false);
   const [isChecking, setIsChecking] = useState(false);
   const [isToggling, setIsToggling] = useState(false);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   // Fetch initial favorite status for authenticated users
   const fetchStatus = useCallback(async () => {
@@ -40,12 +54,18 @@ const FavoriteButton = ({
     setIsChecking(true);
     try {
       const res = await favoriteService.checkFavorite({ entityType, entityId });
-      setIsFavorited(Boolean(res?.data?.favorited));
+      if (isMountedRef.current) {
+        setIsFavorited(Boolean(res?.data?.favorited));
+      }
     } catch {
       // Graceful silent failure — default to unfavorited
-      setIsFavorited(false);
+      if (isMountedRef.current) {
+        setIsFavorited(false);
+      }
     } finally {
-      setIsChecking(false);
+      if (isMountedRef.current) {
+        setIsChecking(false);
+      }
     }
   }, [user, entityType, entityId]);
 
@@ -59,9 +79,9 @@ const FavoriteButton = ({
     e.preventDefault();
     e.stopPropagation();
 
-    // Redirect unauthenticated users to login
+    // Redirect unauthenticated users to login preserving pathname, search, and hash
     if (!user) {
-      navigate('/login', { state: { from: window.location.pathname } });
+      navigate('/login', { state: { from: location } });
       return;
     }
 
@@ -74,13 +94,27 @@ const FavoriteButton = ({
 
     try {
       const res = await favoriteService.toggleFavorite({ entityType, entityId });
+      const nextFavorited = Boolean(res?.data?.favorited);
       // Sync with server truth
-      setIsFavorited(Boolean(res?.data?.favorited));
+      if (isMountedRef.current) {
+        setIsFavorited(nextFavorited);
+      }
+
+      if (typeof onToggle === 'function') {
+        onToggle(nextFavorited, { entityType, entityId });
+      }
+      if (!nextFavorited && typeof onRemoved === 'function') {
+        onRemoved({ entityType, entityId });
+      }
     } catch {
-      // Rollback on error
-      setIsFavorited(previousState);
+      // Rollback on error — do NOT invoke removal callbacks on failure
+      if (isMountedRef.current) {
+        setIsFavorited(previousState);
+      }
     } finally {
-      setIsToggling(false);
+      if (isMountedRef.current) {
+        setIsToggling(false);
+      }
     }
   };
 

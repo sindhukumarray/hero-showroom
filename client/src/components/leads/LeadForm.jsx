@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Send, CheckCircle2, AlertCircle, LogIn, Building2, Bike as BikeIcon, Loader2, Tag } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useOptionalNotifications } from '../../context/NotificationContext';
 import { leadService, showroomService, bikeService } from '../../services';
 import Button from '../Button';
 import Input from '../Input';
@@ -27,7 +28,17 @@ const LeadForm = ({
   className = ''
 }) => {
   const { user, isAuthenticated } = useAuth();
+  const notificationCtx = useOptionalNotifications();
+  const refreshNotifications = notificationCtx?.refreshNotifications;
   const location = useLocation();
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   // Resolve contextual entities (can derive from offer if passed)
   const resolvedBike = initialBike || (initialOffer?.bike && typeof initialOffer.bike === 'object' ? initialOffer.bike : null);
@@ -190,19 +201,28 @@ const LeadForm = ({
       const res = await leadService.createLead(payload);
       const lead = res?.data?.lead || res?.lead || res?.data;
 
-      setCreatedLead(lead);
-      setIsSuccess(true);
+      if (isMountedRef.current) {
+        setCreatedLead(lead);
+        setIsSuccess(true);
+      }
+      if (typeof refreshNotifications === 'function') {
+        refreshNotifications().catch(() => {});
+      }
       if (onSuccess) onSuccess(lead);
     } catch (err) {
-      setApiError(err?.message || 'Failed to submit enquiry. Please check your connection and try again.');
+      if (isMountedRef.current) {
+        setApiError(err?.message || 'Failed to submit enquiry. Please check your connection and try again.');
+      }
     } finally {
-      setIsSubmitting(false);
+      if (isMountedRef.current) {
+        setIsSubmitting(false);
+      }
     }
   };
 
   // Unauthenticated Gate
   if (!isAuthenticated) {
-    const redirectUrl = `/login?redirect=${encodeURIComponent(location.pathname + location.search)}`;
+    const redirectUrl = `/login?redirect=${encodeURIComponent(`${location.pathname}${location.search}${location.hash || ''}`)}`;
     return (
       <Card variant="elevated" className={`p-6 text-center space-y-4 ${className}`}>
         <div className="w-12 h-12 rounded-full bg-brand-red/10 border border-brand-red/30 flex items-center justify-center mx-auto text-brand-red">

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from './AuthContext';
 import * as notificationService from '../services/notificationService';
 
@@ -18,16 +18,33 @@ export const NotificationProvider = ({ children }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
 
+  const isMountedRef = useRef(true);
+  const fetchRequestIdRef = useRef(0);
+  const unreadRequestIdRef = useRef(0);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      fetchRequestIdRef.current++;
+      unreadRequestIdRef.current++;
+    };
+  }, []);
+
   /**
    * Fetch unread notification count
    */
   const fetchUnreadCount = useCallback(async () => {
     if (!isAuthenticated) {
-      setUnreadCount(0);
+      if (isMountedRef.current) setUnreadCount(0);
       return 0;
     }
+
+    const requestId = ++unreadRequestIdRef.current;
+
     try {
       const res = await notificationService.getUnreadCount();
+      if (!isMountedRef.current || requestId !== unreadRequestIdRef.current) return 0;
       const count = res?.data?.unreadCount ?? res?.data?.count ?? 0;
       setUnreadCount(count);
       return count;
@@ -43,32 +60,57 @@ export const NotificationProvider = ({ children }) => {
   const fetchNotifications = useCallback(
     async (params = {}) => {
       if (!isAuthenticated) {
-        setNotifications([]);
-        setUnreadCount(0);
-        return;
+        if (isMountedRef.current) {
+          setNotifications([]);
+          setUnreadCount(0);
+        }
+        return [];
       }
 
+      const requestId = ++fetchRequestIdRef.current;
+
       try {
-        setIsLoading(true);
-        setError(null);
+        if (isMountedRef.current) {
+          setIsLoading(true);
+          setError(null);
+        }
         const res = await notificationService.getNotifications(params);
+        if (!isMountedRef.current || requestId !== fetchRequestIdRef.current) return [];
+
         const items = res?.data || [];
         setNotifications(items);
         if (res?.meta) {
           setMeta(res.meta);
           if (res.meta.unreadCount !== undefined) {
             setUnreadCount(res.meta.unreadCount);
+          } else {
+            fetchUnreadCount();
           }
+        } else {
+          fetchUnreadCount();
         }
         return items;
       } catch (err) {
+        if (!isMountedRef.current || requestId !== fetchRequestIdRef.current) return [];
         setError(err?.message || 'Failed to load notifications');
+        return [];
       } finally {
-        setIsLoading(false);
+        if (isMountedRef.current && requestId === fetchRequestIdRef.current) {
+          setIsLoading(false);
+        }
       }
     },
-    [isAuthenticated]
+    [isAuthenticated, fetchUnreadCount]
   );
+
+  /**
+   * Convenience refresh helper triggered after customer actions (leads, test rides, reviews).
+   * Issues a single fetchNotifications call (which also synchronizes unreadCount via meta).
+   */
+  const refreshNotifications = useCallback(async () => {
+    if (!isAuthenticated) return [];
+    return fetchNotifications();
+  }, [isAuthenticated, fetchNotifications]);
 
   /**
    * Mark a single notification as read (optimistic update)
@@ -77,24 +119,30 @@ export const NotificationProvider = ({ children }) => {
     async (notificationId) => {
       if (!notificationId) return;
 
+      const target = notifications.find((n) => n._id === notificationId);
+      const shouldDecrement = target ? !target.isRead : true;
+
       // Optimistic update
       setNotifications((prev) =>
         prev.map((notif) =>
           notif._id === notificationId ? { ...notif, isRead: true } : notif
         )
       );
-      setUnreadCount((prev) => Math.max(0, prev - 1));
+      if (shouldDecrement) {
+        setUnreadCount((prev) => Math.max(0, prev - 1));
+      }
 
       try {
         await notificationService.markAsRead(notificationId);
       } catch (err) {
         // Rollback / refetch on failure
-        fetchNotifications();
-        fetchUnreadCount();
+        if (isMountedRef.current) {
+          fetchNotifications();
+        }
         throw err;
       }
     },
-    [fetchNotifications, fetchUnreadCount]
+    [notifications, fetchNotifications]
   );
 
   /**
@@ -108,11 +156,12 @@ export const NotificationProvider = ({ children }) => {
     try {
       await notificationService.markAllAsRead();
     } catch (err) {
-      fetchNotifications();
-      fetchUnreadCount();
+      if (isMountedRef.current) {
+        fetchNotifications();
+      }
       throw err;
     }
-  }, [fetchNotifications, fetchUnreadCount]);
+  }, [fetchNotifications]);
 
   /**
    * Delete a notification (optimistic update)
@@ -133,26 +182,28 @@ export const NotificationProvider = ({ children }) => {
       try {
         await notificationService.deleteNotification(notificationId);
       } catch (err) {
-        fetchNotifications();
-        fetchUnreadCount();
+        if (isMountedRef.current) {
+          fetchNotifications();
+        }
         throw err;
       }
     },
-    [notifications, fetchNotifications, fetchUnreadCount]
+    [notifications, fetchNotifications]
   );
 
-  // Sync state on authentication change
+  // Sync state on authentication change with a single request (meta includes unreadCount)
   useEffect(() => {
     if (isAuthenticated && user) {
       fetchNotifications();
-      fetchUnreadCount();
     } else {
+      fetchRequestIdRef.current++;
+      unreadRequestIdRef.current++;
       setNotifications([]);
       setUnreadCount(0);
       setError(null);
       setIsLoading(false);
     }
-  }, [isAuthenticated, user, fetchNotifications, fetchUnreadCount]);
+  }, [isAuthenticated, user, fetchNotifications]);
 
   const value = {
     notifications,
@@ -162,6 +213,7 @@ export const NotificationProvider = ({ children }) => {
     error,
     fetchNotifications,
     fetchUnreadCount,
+    refreshNotifications,
     markAsRead,
     markAllAsRead,
     deleteNotification
@@ -183,6 +235,13 @@ export const useNotifications = () => {
     throw new Error('useNotifications must be used within a NotificationProvider');
   }
   return context;
+};
+
+/**
+ * Optional notification context hook for shared forms rendered inside or outside NotificationProvider
+ */
+export const useOptionalNotifications = () => {
+  return useContext(NotificationContext);
 };
 
 export default NotificationContext;

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import * as bikeService from '../services/bikeService';
 
 const CompareContext = createContext(null);
@@ -51,50 +51,121 @@ const saveBikeIds = (ids) => {
  * max-3 limit enforcement, duplicate prevention, and automatic stale ID pruning.
  */
 export const CompareProvider = ({ children }) => {
-  const [selectedBikeIds, setSelectedBikeIds] = useState(getInitialBikeIds);
+  const initialBikeIds = useMemo(() => getInitialBikeIds(), []);
+
+  const [selectedBikeIds, setSelectedBikeIds] = useState(initialBikeIds);
   const [compareBikes, setCompareBikes] = useState([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(() => initialBikeIds.length > 0);
   const [error, setError] = useState(null);
+
+  const selectedBikeIdsRef = useRef(initialBikeIds);
+  const compareBikesRef = useRef([]);
+  const requestIdRef = useRef(0);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    compareBikesRef.current = compareBikes;
+  }, [compareBikes]);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      requestIdRef.current++;
+    };
+  }, []);
 
   /**
    * Fetch and resolve full bike details for the selected bike IDs.
-   * Handles partial data, stale IDs, and API errors gracefully.
+   * Handles pagination past 100 items, concurrent mutations, stale IDs, and API errors safely.
    */
-  const loadCompareBikes = useCallback(async (idsToLoad = selectedBikeIds) => {
+  const loadCompareBikes = useCallback(async (idsArg) => {
+    const idsToLoad = Array.isArray(idsArg) ? idsArg : selectedBikeIdsRef.current;
+
     if (!idsToLoad || idsToLoad.length === 0) {
-      setCompareBikes([]);
-      setIsLoading(false);
-      setError(null);
+      requestIdRef.current++;
+      if (isMountedRef.current) {
+        setCompareBikes([]);
+        setIsLoading(false);
+        setError(null);
+      }
       return [];
     }
 
+    const currentRequestId = ++requestIdRef.current;
+
     try {
-      setIsLoading(true);
-      setError(null);
+      if (isMountedRef.current) {
+        setIsLoading(true);
+        setError(null);
+      }
 
-      // Fetch all active catalogue bikes in a single efficient request
-      const res = await bikeService.getBikes({ limit: 100, isActive: 'true' });
-      const catalogue = (res?.data || []).filter((b) => {
-        if (!b || b.isActive === false) return false;
-        const slug = (b.slug || '').toLowerCase();
-        const name = (b.name || '').toLowerCase();
-        return !slug.startsWith('fav-test-bike') && !slug.startsWith('inactive-fav-bike') && !name.includes('test bike');
-      });
+      // Paginate through active catalogue until all requested IDs are found or all pages are checked
+      const catalogueById = new Map();
+      let page = 1;
+      let totalPages = 1;
+      let allPagesChecked = false;
 
-      // Find matching bikes preserving the order of idsToLoad
+      while (page <= totalPages) {
+        const res = await bikeService.getBikes({ limit: 100, page, isActive: 'true' });
+
+        if (!isMountedRef.current || currentRequestId !== requestIdRef.current) {
+          return [];
+        }
+
+        const pageItems = res?.data || [];
+        for (const bike of pageItems) {
+          if (!bike || bike.isActive === false || !bike._id) continue;
+          const slug = (bike.slug || '').toLowerCase();
+          const name = (bike.name || '').toLowerCase();
+          if (
+            !slug.startsWith('fav-test-bike') &&
+            !slug.startsWith('inactive-fav-bike') &&
+            !name.includes('test bike')
+          ) {
+            catalogueById.set(String(bike._id), bike);
+          }
+        }
+
+        const reportedPages = Number(res?.meta?.pages);
+        totalPages = Number.isFinite(reportedPages) && reportedPages >= 1 ? reportedPages : page;
+
+        const latestNeededIds = selectedBikeIdsRef.current;
+        const allFound = latestNeededIds.every((id) => catalogueById.has(id));
+        if (allFound || pageItems.length === 0 || page >= totalPages) {
+          allPagesChecked = page >= totalPages || pageItems.length === 0;
+          break;
+        }
+
+        page += 1;
+      }
+
+      if (!isMountedRef.current || currentRequestId !== requestIdRef.current) {
+        return [];
+      }
+
+      // Reconcile against the latest user-selected IDs (preserving mid-flight addBike/removeBike/clearCompare)
+      const latestIds = selectedBikeIdsRef.current;
+      const existingById = new Map(
+        compareBikesRef.current
+          .filter((b) => b && b._id)
+          .map((b) => [String(b._id), b])
+      );
+
       const matchedBikes = [];
       const validIds = [];
 
-      for (const id of idsToLoad) {
-        const found = catalogue.find((b) => b._id === id);
+      for (const id of latestIds) {
+        const found = catalogueById.get(id) || existingById.get(id);
         if (found) {
           matchedBikes.push(found);
           validIds.push(id);
         }
       }
 
-      // If any ID was stale or missing from the database, prune it
-      if (validIds.length !== idsToLoad.length) {
+      // Only prune missing IDs if the entire active catalogue was verified without truncation
+      if (allPagesChecked && validIds.length !== latestIds.length) {
+        selectedBikeIdsRef.current = validIds;
         setSelectedBikeIds(validIds);
         saveBikeIds(validIds);
       }
@@ -102,19 +173,24 @@ export const CompareProvider = ({ children }) => {
       setCompareBikes(matchedBikes);
       return matchedBikes;
     } catch (err) {
+      if (!isMountedRef.current || currentRequestId !== requestIdRef.current) {
+        return [];
+      }
       setError(err?.message || 'Failed to load comparison vehicle details.');
       return [];
     } finally {
-      setIsLoading(false);
+      if (isMountedRef.current && currentRequestId === requestIdRef.current) {
+        setIsLoading(false);
+      }
     }
-  }, [selectedBikeIds]);
+  }, []);
 
   // Load bike objects on initial mount if IDs exist in localStorage
   useEffect(() => {
-    if (selectedBikeIds.length > 0 && compareBikes.length === 0) {
-      loadCompareBikes(selectedBikeIds);
+    if (selectedBikeIdsRef.current.length > 0) {
+      loadCompareBikes(selectedBikeIdsRef.current);
     }
-  }, []);
+  }, [loadCompareBikes]);
 
   /**
    * Checks whether a bike is currently selected for comparison
@@ -124,7 +200,7 @@ export const CompareProvider = ({ children }) => {
   const isInCompare = useCallback(
     (bikeId) => {
       if (!bikeId) return false;
-      return selectedBikeIds.includes(bikeId);
+      return selectedBikeIds.includes(String(bikeId));
     },
     [selectedBikeIds]
   );
@@ -135,46 +211,45 @@ export const CompareProvider = ({ children }) => {
    * @param {object} bike
    * @returns {{ success: boolean, reason?: string, message?: string }}
    */
-  const addBike = useCallback(
-    (bike) => {
-      if (!bike || !bike._id) {
-        return { success: false, reason: 'invalid_bike', message: 'Invalid motorcycle data.' };
-      }
+  const addBike = useCallback((bike) => {
+    if (!bike || !bike._id) {
+      return { success: false, reason: 'invalid_bike', message: 'Invalid motorcycle data.' };
+    }
 
-      const id = String(bike._id);
+    const id = String(bike._id);
+    const currentIds = selectedBikeIdsRef.current;
 
-      // Duplicate prevention
-      if (selectedBikeIds.includes(id)) {
-        return {
-          success: false,
-          reason: 'already_added',
-          message: `${bike.name || 'Motorcycle'} is already in your comparison list.`
-        };
-      }
+    // Duplicate prevention
+    if (currentIds.includes(id)) {
+      return {
+        success: false,
+        reason: 'already_added',
+        message: `${bike.name || 'Motorcycle'} is already in your comparison list.`
+      };
+    }
 
-      // Max 3 limit enforcement
-      if (selectedBikeIds.length >= MAX_COMPARE_BIKES) {
-        return {
-          success: false,
-          reason: 'limit_reached',
-          message: `You can compare a maximum of ${MAX_COMPARE_BIKES} motorcycles at a time. Remove one to add another.`
-        };
-      }
+    // Max 3 limit enforcement
+    if (currentIds.length >= MAX_COMPARE_BIKES) {
+      return {
+        success: false,
+        reason: 'limit_reached',
+        message: `You can compare a maximum of ${MAX_COMPARE_BIKES} motorcycles at a time. Remove one to add another.`
+      };
+    }
 
-      const nextIds = [...selectedBikeIds, id];
-      setSelectedBikeIds(nextIds);
-      saveBikeIds(nextIds);
+    const nextIds = [...currentIds, id];
+    selectedBikeIdsRef.current = nextIds;
+    setSelectedBikeIds(nextIds);
+    saveBikeIds(nextIds);
 
-      // Update in-memory bike objects list
-      setCompareBikes((prev) => {
-        if (prev.some((b) => b._id === id)) return prev;
-        return [...prev, bike];
-      });
+    // Update in-memory bike objects list
+    setCompareBikes((prev) => {
+      if (prev.some((b) => String(b._id) === id)) return prev;
+      return [...prev, bike];
+    });
 
-      return { success: true };
-    },
-    [selectedBikeIds]
-  );
+    return { success: true };
+  }, []);
 
   /**
    * Removes a bike from the comparison list by ID.
@@ -184,19 +259,24 @@ export const CompareProvider = ({ children }) => {
     if (!bikeId) return;
     const id = String(bikeId);
 
-    setSelectedBikeIds((prev) => {
-      const nextIds = prev.filter((item) => item !== id);
-      saveBikeIds(nextIds);
-      return nextIds;
-    });
+    const nextIds = selectedBikeIdsRef.current.filter((item) => item !== id);
+    selectedBikeIdsRef.current = nextIds;
+    setSelectedBikeIds(nextIds);
+    saveBikeIds(nextIds);
 
-    setCompareBikes((prev) => prev.filter((b) => b._id !== id));
+    if (nextIds.length === 0) {
+      // Cancel any in-flight hydration when list becomes empty
+      requestIdRef.current++;
+      setIsLoading(false);
+    }
+
+    setCompareBikes((prev) => prev.filter((b) => String(b._id) !== id));
   }, []);
 
   /**
    * Toggles a bike in or out of the comparison list.
    * @param {object} bike
-   * @returns {{ success: boolean, action: 'added' | 'removed', reason?: string, message?: string }}
+   * @returns {{ success: boolean, action: 'added' | 'removed' | 'error', reason?: string, message?: string }}
    */
   const toggleBike = useCallback(
     (bike) => {
@@ -205,7 +285,7 @@ export const CompareProvider = ({ children }) => {
       }
 
       const id = String(bike._id);
-      if (selectedBikeIds.includes(id)) {
+      if (selectedBikeIdsRef.current.includes(id)) {
         removeBike(id);
         return { success: true, action: 'removed' };
       } else {
@@ -213,15 +293,18 @@ export const CompareProvider = ({ children }) => {
         return { ...res, action: 'added' };
       }
     },
-    [selectedBikeIds, addBike, removeBike]
+    [addBike, removeBike]
   );
 
   /**
    * Clears all selected bikes from comparison.
    */
   const clearCompare = useCallback(() => {
+    requestIdRef.current++;
+    selectedBikeIdsRef.current = [];
     setSelectedBikeIds([]);
     setCompareBikes([]);
+    setIsLoading(false);
     saveBikeIds([]);
     setError(null);
   }, []);

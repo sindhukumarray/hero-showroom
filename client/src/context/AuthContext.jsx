@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import * as authService from '../services/authService';
-import { TOKEN_STORAGE_KEY } from '../services/api';
+import { TOKEN_STORAGE_KEY, AUTH_UNAUTHORIZED_EVENT } from '../services/api';
 
 const AuthContext = createContext(null);
 
@@ -13,6 +13,34 @@ export const AuthProvider = ({ children }) => {
   const [token, setToken] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
 
+  const clearLocalSession = useCallback(() => {
+    try {
+      localStorage.removeItem(TOKEN_STORAGE_KEY);
+    } catch {
+      // Ignore storage failures
+    }
+    setUser(null);
+    setToken(null);
+  }, []);
+
+  /**
+   * Subscribe to mid-session 401 unauthorized events from Axios interceptor
+   * so React auth state stays synchronized without triggering extra API calls.
+   */
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+
+    const handleUnauthorized = () => {
+      clearLocalSession();
+      setIsLoading(false);
+    };
+
+    window.addEventListener(AUTH_UNAUTHORIZED_EVENT, handleUnauthorized);
+    return () => {
+      window.removeEventListener(AUTH_UNAUTHORIZED_EVENT, handleUnauthorized);
+    };
+  }, [clearLocalSession]);
+
   /**
    * Refreshes the active user's profile from the backend session endpoint
    */
@@ -24,17 +52,11 @@ export const AuthProvider = ({ children }) => {
       return freshUser;
     } catch (err) {
       if (err?.statusCode === 401) {
-        try {
-          localStorage.removeItem(TOKEN_STORAGE_KEY);
-        } catch {
-          // Ignore storage failures
-        }
-        setUser(null);
-        setToken(null);
+        clearLocalSession();
       }
       throw err;
     }
-  }, []);
+  }, [clearLocalSession]);
 
   /**
    * Session Initialization: Restore authenticated session if a valid token exists
@@ -66,16 +88,13 @@ export const AuthProvider = ({ children }) => {
           const authenticatedUser = res?.data?.user || res?.user || null;
           setUser(authenticatedUser);
         }
-      } catch {
-        // If token verification fails (401 or invalid), clear stored token
-        try {
-          localStorage.removeItem(TOKEN_STORAGE_KEY);
-        } catch {
-          // Ignore
-        }
-        if (isMounted) {
+      } catch (err) {
+        // Only invalidate stored token on explicit 401/403 auth rejection;
+        // preserve stored token across transient network/500 outages
+        if (err?.statusCode === 401 || err?.statusCode === 403) {
+          clearLocalSession();
+        } else if (isMounted) {
           setUser(null);
-          setToken(null);
         }
       } finally {
         if (isMounted) {
@@ -89,7 +108,7 @@ export const AuthProvider = ({ children }) => {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [clearLocalSession]);
 
   /**
    * Login handler
@@ -136,15 +155,9 @@ export const AuthProvider = ({ children }) => {
     } catch {
       // Regardless of backend response, always clear client session
     } finally {
-      try {
-        localStorage.removeItem(TOKEN_STORAGE_KEY);
-      } catch {
-        // Safe fallback
-      }
-      setUser(null);
-      setToken(null);
+      clearLocalSession();
     }
-  }, []);
+  }, [clearLocalSession]);
 
   const value = {
     user,

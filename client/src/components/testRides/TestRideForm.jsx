@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Calendar, Clock, CheckCircle2, AlertCircle, LogIn, Building2, Bike as BikeIcon, Loader2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useOptionalNotifications } from '../../context/NotificationContext';
 import { testRideService, showroomService, bikeService } from '../../services';
 import Button from '../Button';
 import Input from '../Input';
@@ -36,7 +37,17 @@ const TestRideForm = ({
   className = ''
 }) => {
   const { user, isAuthenticated } = useAuth();
+  const notificationCtx = useOptionalNotifications();
+  const refreshNotifications = notificationCtx?.refreshNotifications;
   const location = useLocation();
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   // Extract ID or object
   const bikeId = initialBike?._id || (typeof initialBike === 'string' ? initialBike : '');
@@ -216,19 +227,28 @@ const TestRideForm = ({
       const res = await testRideService.createTestRide(payload);
       const testRide = res?.data?.testRide || res?.testRide || res?.data;
 
-      setCreatedTestRide(testRide);
-      setIsSuccess(true);
+      if (isMountedRef.current) {
+        setCreatedTestRide(testRide);
+        setIsSuccess(true);
+      }
+      if (typeof refreshNotifications === 'function') {
+        refreshNotifications().catch(() => {});
+      }
       if (onSuccess) onSuccess(testRide);
     } catch (err) {
-      setApiError(err?.message || 'Failed to schedule test ride. Please check your connection and try again.');
+      if (isMountedRef.current) {
+        setApiError(err?.message || 'Failed to schedule test ride. Please check your connection and try again.');
+      }
     } finally {
-      setIsSubmitting(false);
+      if (isMountedRef.current) {
+        setIsSubmitting(false);
+      }
     }
   };
 
   // Unauthenticated Gate
   if (!isAuthenticated) {
-    const redirectUrl = `/login?redirect=${encodeURIComponent(location.pathname + location.search)}`;
+    const redirectUrl = `/login?redirect=${encodeURIComponent(`${location.pathname}${location.search}${location.hash || ''}`)}`;
     return (
       <Card variant="elevated" className={`p-6 text-center space-y-4 ${className}`}>
         <div className="w-12 h-12 rounded-full bg-brand-red/10 border border-brand-red/30 flex items-center justify-center mx-auto text-brand-red">

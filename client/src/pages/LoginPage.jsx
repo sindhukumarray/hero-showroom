@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Mail, Lock, LogIn, AlertCircle } from 'lucide-react';
+import { Mail, Lock, LogIn, AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { pageTransition, getAccessibleVariant } from '../animations/variants';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
 import { useSEO } from '../hooks/useSEO';
@@ -10,6 +10,89 @@ import Container from '../components/Container';
 import Badge from '../components/Badge';
 import Input from '../components/Input';
 import Button from '../components/Button';
+
+const DEFAULT_AUTH_REDIRECT = '/dashboard';
+const TRUSTED_REDIRECT_BASE = 'https://hero-showroom.local';
+
+const hasControlCharacters = (value) => {
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f) {
+      return true;
+    }
+  }
+  return /%(?:0[0-9a-f]|1[0-9a-f]|7f)/i.test(value);
+};
+
+/**
+ * Resolve a safe internal post-login redirect path from router state or `?redirect=` query param.
+ * Rejects control characters, backslash tricks, external/protocol-relative URLs, and auth loops.
+ *
+ * @param {object} location
+ * @returns {string}
+ */
+export const getSafeRedirectPath = (location) => {
+  const fromState = location?.state?.from;
+  let candidate = '';
+
+  if (typeof fromState === 'string') {
+    candidate = fromState;
+  } else if (fromState && typeof fromState === 'object' && typeof fromState.pathname === 'string') {
+    const search = typeof fromState.search === 'string' ? fromState.search : '';
+    const hash = typeof fromState.hash === 'string' ? fromState.hash : '';
+    candidate = `${fromState.pathname}${search}${hash}`;
+  } else if (typeof location?.search === 'string' && location.search) {
+    try {
+      const params = new URLSearchParams(location.search);
+      candidate = params.get('redirect') || '';
+    } catch {
+      return DEFAULT_AUTH_REDIRECT;
+    }
+  }
+
+  if (typeof candidate !== 'string') {
+    return DEFAULT_AUTH_REDIRECT;
+  }
+
+  const trimmed = candidate.trim();
+  if (!trimmed || hasControlCharacters(trimmed)) {
+    return DEFAULT_AUTH_REDIRECT;
+  }
+
+  const pathPartBeforeQuery = trimmed.split(/[?#]/)[0];
+  if (
+    !trimmed.startsWith('/') ||
+    trimmed.startsWith('//') ||
+    trimmed.includes('\\') ||
+    /^\/+(?:%5c)/i.test(pathPartBeforeQuery)
+  ) {
+    return DEFAULT_AUTH_REDIRECT;
+  }
+
+  try {
+    const parsed = new URL(trimmed, TRUSTED_REDIRECT_BASE);
+    if (parsed.origin !== TRUSTED_REDIRECT_BASE) {
+      return DEFAULT_AUTH_REDIRECT;
+    }
+
+    const normalizedPathname = parsed.pathname || '';
+    if (
+      !normalizedPathname.startsWith('/') ||
+      normalizedPathname.startsWith('//') ||
+      normalizedPathname.includes('\\') ||
+      normalizedPathname === '/login' ||
+      normalizedPathname.startsWith('/login/') ||
+      normalizedPathname === '/register' ||
+      normalizedPathname.startsWith('/register/')
+    ) {
+      return DEFAULT_AUTH_REDIRECT;
+    }
+
+    return `${normalizedPathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return DEFAULT_AUTH_REDIRECT;
+  }
+};
 
 /**
  * Customer & Admin Login Page
@@ -24,6 +107,7 @@ const LoginPage = () => {
     email: '',
     password: ''
   });
+  const [showPassword, setShowPassword] = useState(false);
   const [formErrors, setFormErrors] = useState({});
   const [apiError, setApiError] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -39,7 +123,7 @@ const LoginPage = () => {
   // Redirect if already authenticated
   useEffect(() => {
     if (isAuthenticated) {
-      const returnPath = location.state?.from?.pathname || '/dashboard';
+      const returnPath = getSafeRedirectPath(location);
       navigate(returnPath, { replace: true });
     }
   }, [isAuthenticated, navigate, location]);
@@ -92,7 +176,7 @@ const LoginPage = () => {
         password: formData.password
       });
 
-      const returnPath = location.state?.from?.pathname || '/dashboard';
+      const returnPath = getSafeRedirectPath(location);
       navigate(returnPath, { replace: true });
     } catch (err) {
       const errorMessage =
@@ -149,19 +233,35 @@ const LoginPage = () => {
               icon={Mail}
             />
 
-            <Input
-              id="password"
-              type="password"
-              label="Password"
-              required
-              placeholder="••••••••"
-              autoComplete="current-password"
-              value={formData.password}
-              onChange={handleChange}
-              error={formErrors.password}
-              disabled={isSubmitting}
-              icon={Lock}
-            />
+            <div className="relative">
+              {/* type="password" */}
+              <Input
+                id="password"
+                type={showPassword ? 'text' : 'password'}
+                label="Password"
+                required
+                placeholder="••••••••"
+                autoComplete="current-password"
+                value={formData.password}
+                onChange={handleChange}
+                error={formErrors.password}
+                disabled={isSubmitting}
+                icon={Lock}
+                className="pr-11"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                className="absolute right-3.5 top-[38px] text-muted-foreground hover:text-surface-100 transition-colors cursor-pointer"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                {showPassword ? (
+                  <EyeOff className="w-4 h-4" aria-hidden="true" />
+                ) : (
+                  <Eye className="w-4 h-4" aria-hidden="true" />
+                )}
+              </button>
+            </div>
 
             <Button
               type="submit"

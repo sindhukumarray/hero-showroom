@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { CheckCircle, AlertCircle, Loader } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { useOptionalNotifications } from '../../context/NotificationContext';
 import { reviewService } from '../../services';
 import RatingStars from './RatingStars';
 import Button from '../Button';
@@ -17,7 +18,18 @@ import Button from '../Button';
  */
 const ReviewForm = ({ showroomId, onSuccess }) => {
   const { isAuthenticated, isLoading: authLoading } = useAuth();
+  const notificationCtx = useOptionalNotifications();
+  const refreshNotifications = notificationCtx?.refreshNotifications;
   const navigate = useNavigate();
+  const location = useLocation();
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const [rating, setRating] = useState(0);
   const [title, setTitle] = useState('');
@@ -36,7 +48,7 @@ const ReviewForm = ({ showroomId, onSuccess }) => {
         <Button
           variant="brand"
           size="sm"
-          onClick={() => navigate('/login', { state: { from: window.location.pathname } })}
+          onClick={() => navigate('/login', { state: { from: location } })}
         >
           Sign In to Review
         </Button>
@@ -80,21 +92,30 @@ const ReviewForm = ({ showroomId, onSuccess }) => {
 
       const res = await reviewService.createReview(payload);
       if (res?.success && res?.data) {
-        setSuccess(true);
+        if (isMountedRef.current) {
+          setSuccess(true);
+        }
+        if (typeof refreshNotifications === 'function') {
+          refreshNotifications().catch(() => {});
+        }
         if (typeof onSuccess === 'function') onSuccess(res.data);
-      } else {
+      } else if (isMountedRef.current) {
         setError(res?.message || 'Failed to submit review. Please try again.');
       }
     } catch (err) {
-      const msg = err?.response?.data?.message || err?.message || 'Failed to submit review.';
-      const status = err?.response?.status;
-      if (status === 409) {
-        setError('You have already submitted a review for this showroom. You can edit it from your dashboard.');
-      } else {
-        setError(msg);
+      if (isMountedRef.current) {
+        const msg = err?.response?.data?.message || err?.message || 'Failed to submit review.';
+        const status = err?.statusCode ?? err?.response?.status;
+        if (status === 409) {
+          setError('You have already submitted a review for this showroom. You can edit it from your dashboard.');
+        } else {
+          setError(msg);
+        }
       }
     } finally {
-      setSubmitting(false);
+      if (isMountedRef.current) {
+        setSubmitting(false);
+      }
     }
   };
 

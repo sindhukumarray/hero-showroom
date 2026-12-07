@@ -256,7 +256,7 @@ const ComparePage = () => {
         </div>
 
         {/* Content States */}
-        {isLoading ? (
+        {isLoading || (compareCount > 0 && compareBikes.length === 0 && !error) ? (
           <div className="py-16">
             <Loading type="skeleton" rows={5} />
           </div>
@@ -264,12 +264,12 @@ const ComparePage = () => {
           <ErrorState
             title="Comparison Data Unavailable"
             message={error}
-            onRetry={reloadCompareBikes}
+            onRetry={() => reloadCompareBikes()}
             retryLabel="Retry Loading"
           />
-        ) : compareCount === 0 ? (
+        ) : compareCount === 0 || compareBikes.length === 0 ? (
           <CompareEmptyState count={0} onExplore={() => navigate('/bikes')} />
-        ) : compareCount === 1 ? (
+        ) : compareCount === 1 || compareBikes.length === 1 ? (
           <div className="space-y-8">
             {/* Notice Banner */}
             <div className="flex items-center gap-3 p-4 rounded-card bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs sm:text-sm">

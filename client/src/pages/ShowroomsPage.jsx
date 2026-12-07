@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useTransition } from 'react';
+import React, { useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
@@ -81,25 +81,45 @@ const ShowroomsPage = () => {
     setSearchInput(searchParam);
   }, [searchParam]);
 
+  const isMountedRef = useRef(true);
+  const requestIdRef = useRef(0);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      requestIdRef.current += 1;
+    };
+  }, []);
+
   // Load brands and cities once for filter dropdowns
   useEffect(() => {
+    let isCurrent = true;
     const loadFiltersData = async () => {
       try {
         const [brandRes, cityRes] = await Promise.all([
           brandService.getBrands({ limit: 100 }).catch(() => ({ data: [] })),
           cityService.getCities({ limit: 100 }).catch(() => ({ data: [] }))
         ]);
-        setBrands(brandRes.data || []);
-        setCities(cityRes.data || []);
+        if (isCurrent && isMountedRef.current) {
+          setBrands(brandRes.data || []);
+          setCities(cityRes.data || []);
+        }
       } catch (err) {
-        console.error('Failed to load filter options:', err);
+        if (isCurrent && isMountedRef.current) {
+          console.error('Failed to load filter options:', err);
+        }
       }
     };
     loadFiltersData();
+    return () => {
+      isCurrent = false;
+    };
   }, []);
 
   // Fetch showrooms whenever query parameters change
-  const fetchShowrooms = async () => {
+  const fetchShowrooms = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
     try {
       setLoading(true);
       setError(null);
@@ -114,6 +134,7 @@ const ShowroomsPage = () => {
       if (searchParam) params.search = searchParam;
 
       const res = await showroomService.getShowrooms(params);
+      if (!isMountedRef.current || requestId !== requestIdRef.current) return;
       if (res.success) {
         setShowrooms(res.data || []);
         setMeta(res.meta || { page: 1, limit: 12, total: 0, pages: 1 });
@@ -121,15 +142,21 @@ const ShowroomsPage = () => {
         setError(res.message || 'Failed to retrieve showrooms.');
       }
     } catch (err) {
+      if (!isMountedRef.current || requestId !== requestIdRef.current) return;
       setError(err.message || 'Failed to connect to the showroom discovery service.');
     } finally {
-      setLoading(false);
+      if (isMountedRef.current && requestId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
-  };
+  }, [brandParam, cityParam, typeParam, searchParam, sortParam, pageParam]);
 
   useEffect(() => {
     fetchShowrooms();
-  }, [brandParam, cityParam, typeParam, searchParam, sortParam, pageParam]);
+    return () => {
+      requestIdRef.current += 1;
+    };
+  }, [fetchShowrooms]);
 
   // Helper to update URL search params
   const updateFilters = (updates) => {
